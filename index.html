@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MarfaApp</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --green: #16a34a; --green-l: #dcfce7; --green-d: #15803d;
+  --blue: #2563eb; --blue-l: #dbeafe;
+  --red: #dc2626; --red-l: #fee2e2;
+  --g50: #f9fafb; --g100: #f3f4f6; --g200: #e5e7eb;
+  --g300: #d1d5db; --g400: #9ca3af; --g500: #6b7280;
+  --g600: #4b5563; --g700: #374151; --g800: #1f2937; --g900: #111827;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'DM Sans', sans-serif; background: var(--g50); color: var(--g900); max-width: 430px; margin: 0 auto; min-height: 100vh; }
+.screen { display: none; min-height: 100vh; flex-direction: column; }
+.screen.active { display: flex; }
+
+/* SETUP SCREEN */
+#setup { background: #1e293b; align-items: center; justify-content: center; padding: 32px 24px; gap: 16px; }
+.setup-title { color: #fff; font-size: 22px; font-weight: 800; text-align: center; }
+.setup-sub { color: #94a3b8; font-size: 13px; text-align: center; line-height: 1.5; }
+.setup-input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1.5px solid #334155; background: #0f172a; color: #fff; font-family: inherit; font-size: 14px; outline: none; }
+.setup-input:focus { border-color: var(--green); }
+.setup-input::placeholder { color: #475569; }
+.setup-btn { width: 100%; padding: 16px; border-radius: 12px; border: none; background: var(--green); color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.setup-note { color: #64748b; font-size: 11px; text-align: center; line-height: 1.6; }
+.setup-link { color: #38bdf8; }
+
+/* HOME */
+#home { background: var(--g900); align-items: center; justify-content: center; padding: 40px 24px; gap: 14px; }
+.home-logo { font-size: 40px; font-weight: 800; color: #fff; letter-spacing: -2px; }
+.home-logo span { color: var(--green); }
+.home-sub { color: var(--g400); font-size: 14px; margin-bottom: 24px; }
+.home-btn { width: 100%; padding: 18px; border-radius: 14px; border: none; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
+.home-btn:active { transform: scale(0.97); }
+.btn-green { background: var(--green); color: #fff; }
+.btn-white { background: #fff; color: var(--g900); }
+.home-status { font-size: 11px; color: var(--g600); margin-top: 8px; }
+.home-status.ok { color: var(--green); }
+
+/* HEADER */
+.hdr { display: flex; align-items: center; padding: 14px 16px 12px; background: #fff; border-bottom: 1px solid var(--g200); gap: 10px; position: sticky; top: 0; z-index: 100; }
+.hdr-back { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--g200); background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.hdr-title { font-size: 18px; font-weight: 800; flex: 1; }
+.hdr-badge { border-radius: 20px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer; border: none; font-family: inherit; }
+.badge-green { background: var(--green); color: #fff; }
+.badge-blue { background: var(--blue); color: #fff; }
+
+/* SEARCH */
+.search-wrap { padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--g200); }
+.search-box { display: flex; align-items: center; background: var(--g100); border-radius: 12px; padding: 10px 14px; gap: 8px; }
+.search-box input { background: none; border: none; outline: none; font-family: inherit; font-size: 15px; color: var(--g900); flex: 1; }
+.search-box input::placeholder { color: var(--g400); }
+
+/* PILLS */
+.pills { display: flex; gap: 8px; padding: 10px 16px; overflow-x: auto; scrollbar-width: none; background: #fff; border-bottom: 1px solid var(--g200); }
+.pills::-webkit-scrollbar { display: none; }
+.pill { padding: 7px 14px; border-radius: 20px; border: 1.5px solid var(--g200); background: #fff; font-size: 13px; font-weight: 600; color: var(--g600); cursor: pointer; white-space: nowrap; transition: all 0.15s; flex-shrink: 0; }
+.pill.active { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* PRODUCT LIST */
+.prod-list { padding: 8px 16px 110px; overflow-y: auto; }
+.prod-item { display: flex; align-items: center; background: #fff; border-radius: 12px; padding: 13px 14px; margin-bottom: 8px; border: 1px solid var(--g200); gap: 10px; }
+.prod-info { flex: 1; min-width: 0; }
+.prod-name { font-size: 15px; font-weight: 600; }
+.prod-meta { font-size: 12px; color: var(--g400); margin-top: 2px; }
+.prod-qty { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.qbtn { width: 34px; height: 34px; border-radius: 10px; border: 1.5px solid var(--g300); background: #fff; font-size: 20px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--g700); transition: all 0.1s; }
+.qbtn.plus { background: var(--green); border-color: var(--green); color: #fff; }
+.qbtn:active { transform: scale(0.88); }
+.qnum { font-size: 16px; font-weight: 700; min-width: 22px; text-align: center; }
+.empty-msg { text-align: center; padding: 48px 16px; color: var(--g400); font-size: 15px; }
+
+/* CART BAR */
+#cart-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--g200); display: none; align-items: center; gap: 12px; z-index: 200; box-shadow: 0 -4px 20px rgba(0,0,0,0.08); }
+#cart-bar.show { display: flex; }
+.cart-info { flex: 1; }
+.cart-count { font-size: 12px; color: var(--g500); }
+.cart-label { font-size: 15px; font-weight: 700; }
+.cart-send { background: var(--green); color: #fff; border: none; border-radius: 12px; padding: 13px 20px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+/* NOTE */
+.note-section { padding: 0 16px 8px; background: #fff; border-bottom: 1px solid var(--g200); }
+.note-label { font-size: 12px; color: var(--g500); font-weight: 600; margin-bottom: 6px; }
+.note-inp { width: 100%; border: 1.5px solid var(--g200); border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: var(--g700); background: #fff; resize: none; outline: none; height: 60px; }
+.note-inp:focus { border-color: var(--green); }
+
+/* SUCCESS */
+#success { align-items: center; justify-content: center; padding: 48px 24px; text-align: center; gap: 16px; }
+.success-icon { font-size: 80px; }
+.success-title { font-size: 26px; font-weight: 800; }
+.success-sub { color: var(--g500); font-size: 15px; line-height: 1.5; }
+.success-btn { background: var(--green); color: #fff; border: none; border-radius: 14px; padding: 16px 40px; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+/* ADMIN ORDERS */
+.order-card { background: #fff; border-radius: 14px; border: 1px solid var(--g200); margin: 10px 16px; overflow: hidden; }
+.order-hdr { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--g100); gap: 8px; flex-wrap: wrap; }
+.order-name { font-size: 16px; font-weight: 700; flex: 1; }
+.order-time { font-size: 11px; color: var(--g400); width: 100%; margin-top: 2px; }
+.order-badge { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; background: var(--blue-l); color: var(--blue); }
+.order-badge.done { background: var(--green-l); color: var(--green-d); }
+.approve-all { background: var(--green-l); color: var(--green-d); border: none; border-radius: 8px; padding: 7px 12px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.order-row { display: flex; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--g100); gap: 10px; }
+.order-row:last-child { border-bottom: none; }
+.order-row.rejected { opacity: 0.4; }
+.ord-info { flex: 1; }
+.ord-name { font-size: 14px; font-weight: 600; }
+.ord-sub { font-size: 12px; color: var(--g400); margin-top: 1px; }
+.ord-note { font-size: 11px; color: var(--orange, #ea580c); margin-top: 2px; font-style: italic; }
+.abtn { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--g200); background: #fff; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.abtn:active { transform: scale(0.88); }
+.abtn.yes-on { background: var(--green); border-color: var(--green); }
+.abtn.no-on { background: var(--red); border-color: var(--red); }
+.no-orders { text-align: center; padding: 48px 16px; color: var(--g400); font-size: 15px; }
+
+/* GO TO LIST BTN */
+.go-list-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--g200); display: none; z-index: 200; }
+.go-list-bar.show { display: block; }
+.go-list-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; background: var(--blue); color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+
+/* SHOPPING LIST */
+.store-tabs-wrap { display: flex; background: #fff; border-bottom: 2px solid var(--g200); }
+.stab { flex: 1; padding: 16px; text-align: center; font-size: 15px; font-weight: 700; color: var(--g400); cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.15s; }
+.stab.active { color: var(--blue); border-bottom-color: var(--blue); }
+.prog-wrap { padding: 12px 16px 8px; background: var(--blue-l); }
+.prog-text { font-size: 13px; font-weight: 700; color: var(--blue); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+.prog-bar { height: 6px; background: #fff; border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; background: var(--blue); border-radius: 3px; transition: width 0.3s; }
+.shop-cat-section { margin: 12px 16px 0; }
+.shop-cat-hdr { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--g100); border-radius: 10px 10px 0 0; cursor: pointer; border: 1px solid var(--g200); border-bottom: none; }
+.shop-cat-name { font-size: 14px; font-weight: 700; color: var(--g700); display: flex; align-items: center; gap: 8px; }
+.shop-cat-count { font-size: 12px; color: var(--g500); font-weight: 500; }
+.shop-cat-arrow { font-size: 12px; color: var(--g400); transition: transform 0.2s; }
+.shop-cat-arrow.open { transform: rotate(180deg); }
+.shop-items { border: 1px solid var(--g200); border-top: none; border-radius: 0 0 10px 10px; overflow: hidden; }
+.shop-row { display: flex; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--g100); gap: 12px; transition: background 0.15s; cursor: pointer; }
+.shop-row:last-child { border-bottom: none; }
+.shop-row.bought { background: var(--g50); }
+.shop-check { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--g300); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; background: #fff; }
+.shop-check.checked { background: var(--blue); border-color: var(--blue); }
+.shop-row-info { flex: 1; }
+.shop-row-name { font-size: 15px; font-weight: 600; transition: all 0.15s; }
+.shop-row.bought .shop-row-name { text-decoration: line-through; color: var(--g400); }
+.shop-row-qty { font-size: 13px; color: var(--g500); margin-top: 2px; }
+.shop-list-content { padding-bottom: 100px; overflow-y: auto; }
+.empty-store { text-align: center; padding: 48px 16px; color: var(--g400); font-size: 15px; }
+
+/* CLEAR BTN */
+.clear-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--g200); z-index: 200; }
+.clear-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; background: var(--green); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.clear-btn:disabled { background: var(--g300); cursor: not-allowed; }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; display: none; align-items: flex-end; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 20px 20px 0 0; padding: 24px; width: 100%; max-width: 430px; }
+.modal-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.modal-sub { font-size: 14px; color: var(--g500); line-height: 1.5; margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 10px; }
+.modal-cancel { flex: 1; padding: 14px; border-radius: 12px; border: 1.5px solid var(--g200); background: #fff; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: var(--g700); }
+.modal-confirm { flex: 1; padding: 14px; border-radius: 12px; border: none; background: var(--green); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+/* TABS for admin */
+.admin-tabs { display: flex; background: #fff; border-bottom: 1px solid var(--g200); padding: 0 16px; }
+.atab { padding: 12px 16px; font-size: 14px; font-weight: 700; color: var(--g400); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; white-space: nowrap; }
+.atab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+/* LIVE dot */
+.live-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; display: inline-block; margin-right: 4px; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* CAT EMOJI map */
+.cat-icon { margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup" class="screen active">
+  <div style="font-size:48px; margin-bottom:8px;">🛒</div>
+  <div class="setup-title">Configurare MarfaApp</div>
+  <div class="setup-sub">Conectează aplicația la baza de date pentru sincronizare între telefoane.<br><br>Creează un cont gratuit pe <strong style="color:#38bdf8">supabase.com</strong>, creează un proiect nou, apoi copiază cheile de mai jos.</div>
+  <input class="setup-input" id="sb-url" placeholder="Project URL (https://xxxx.supabase.co)" />
+  <input class="setup-input" id="sb-key" placeholder="Anon/Public Key" />
+  <button class="setup-btn" onclick="saveConfig()">✅ Conectează</button>
+  <div class="setup-note">
+    Unde găsești cheile: <span class="setup-link">supabase.com → proiect → Settings → API</span><br>
+    Datele sunt salvate doar pe dispozitivul tău.<br><br>
+    <strong style="color:#94a3b8">Sau pentru test rapid:</strong>
+    <br><button onclick="useDemoMode()" style="background:none;border:none;color:#38bdf8;cursor:pointer;font-family:inherit;font-size:11px;text-decoration:underline;margin-top:4px;">Folosește modul demo (doar pe acest telefon)</button>
+  </div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="screen">
+  <div class="home-logo">Marfa<span>App</span></div>
+  <div class="home-sub">Gestiune achiziții HoReCa</div>
+  <button class="home-btn btn-green" onclick="goTo('angajat')">👨‍🍳 Sunt Angajat</button>
+  <button class="home-btn btn-white" onclick="goTo('admin-orders')">👔 Sunt Administrator</button>
+  <div class="home-status" id="conn-status">⏳ Se verifică conexiunea...</div>
+</div>
+
+<!-- ANGAJAT - Catalog -->
+<div id="angajat" class="screen">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goTo('home')">←</button>
+    <div class="hdr-title">Comandă Marfă</div>
+    <button class="hdr-badge badge-green" onclick="openCart()" id="cart-badge" style="display:none">Coș <span id="cart-total-items">0</span></button>
+  </div>
+  <div class="search-wrap">
+    <div class="search-box">
+      <span>🔍</span>
+      <input type="text" id="search-input" placeholder="Caută produs..." oninput="onSearch(this.value)" />
+      <span id="search-clear" style="cursor:pointer;display:none;color:var(--g400)" onclick="clearSearch()">✕</span>
+    </div>
+  </div>
+  <div class="pills" id="cat-pills"></div>
+  <div class="prod-list" id="prod-list"></div>
+  <div id="cart-bar" class="cart-bar">
+    <div class="cart-info">
+      <div class="cart-count" id="cart-count-label">0 produse selectate</div>
+      <div class="cart-label" id="cart-qty-label">Cantitate totală</div>
+    </div>
+    <button class="cart-send" onclick="openCart()">Trimite →</button>
+  </div>
+</div>
+
+<!-- CART REVIEW -->
+<div id="cart-review" class="screen">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goTo('angajat')">←</button>
+    <div class="hdr-title">Recenzie Comandă</div>
+  </div>
+  <div class="note-section">
+    <div class="note-label">NOTĂ GENERALĂ (opțional)</div>
+    <textarea class="note-inp" id="general-note" placeholder="Ex: urgent, pentru mâine dimineață..."></textarea>
+  </div>
+  <div class="prod-list" id="cart-items-list"></div>
+  <div id="cart-bar" style="position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;padding:12px 16px;background:#fff;border-top:1px solid var(--g200);display:flex;gap:10px;z-index:200;box-shadow:0 -4px 20px rgba(0,0,0,0.08);">
+    <div style="flex:1">
+      <div style="font-size:12px;color:var(--g500)" id="review-count"></div>
+      <div style="font-size:15px;font-weight:700">Gata de trimis</div>
+    </div>
+    <button class="cart-send" onclick="submitOrder()">✅ Trimite Comanda</button>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div id="success" class="screen">
+  <div class="success-icon">✅</div>
+  <div class="success-title">Comandă trimisă!</div>
+  <div class="success-sub">Administratorul va vedea comanda ta imediat și va aproba produsele necesare.</div>
+  <button class="success-btn" onclick="goTo('angajat'); resetCart()">← Comandă nouă</button>
+</div>
+
+<!-- ADMIN - Orders -->
+<div id="admin-orders" class="screen">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goTo('home')">←</button>
+    <div class="hdr-title"><span class="live-dot"></span>Comenzi</div>
+    <button class="hdr-badge badge-blue" onclick="goTo('admin-list')">🛒 Listă</button>
+  </div>
+  <div class="admin-tabs">
+    <div class="atab active" onclick="filterOrders('pending', this)">În așteptare</div>
+    <div class="atab" onclick="filterOrders('all', this)">Toate</div>
+  </div>
+  <div style="padding-bottom:16px; overflow-y:auto; flex:1" id="orders-container">
+    <div class="no-orders" id="no-orders-msg">⏳ Se încarcă comenzile...</div>
+  </div>
+</div>
+
+<!-- ADMIN - Shopping List -->
+<div id="admin-list" class="screen">
+  <div class="hdr">
+    <button class="hdr-back" onclick="goTo('admin-orders')">←</button>
+    <div class="hdr-title">Listă Cumpărături</div>
+  </div>
+  <div class="store-tabs-wrap">
+    <div class="stab active" id="stab-metro" onclick="switchStore('Metro', this)">🏪 METRO</div>
+    <div class="stab" id="stab-kaufland" onclick="switchStore('Kaufland', this)">🛒 KAUFLAND</div>
+  </div>
+  <div class="prog-wrap" id="prog-wrap">
+    <div class="prog-text">
+      <span id="prog-label">0 din 0 cumpărate</span>
+      <span id="prog-done" style="display:none;color:var(--green-d)">✅ Gata!</span>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+  <div class="shop-list-content" id="shop-list-content"></div>
+  <div class="clear-bar">
+    <button class="clear-btn" id="clear-btn" onclick="showClearModal()" disabled>✅ Finalizează și Eliberează Lista</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Eliberezi lista?</div>
+    <div class="modal-sub">Toate produsele bifate vor fi marcate ca finalizate și lista se va reseta pentru următoarea comandă.</div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="hideModal()">Anulează</button>
+      <button class="modal-confirm" onclick="clearList()">Da, Eliberează ✅</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────
+// PRODUCTS DATA
+// ─────────────────────────────
+const PRODUCTS = [
+  // DF & Specialități
+  {id:1, name:"Naut Boabe", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:2, name:"Hrisca", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:3, name:"Caju", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:4, name:"Migdale", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:5, name:"Curmale Noul", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:6, name:"Curmale Medjool", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:7, name:"Drojdie Inactiva", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:8, name:"Ulei Cocos", cat:"DF & Specialități", unit:"L", store:"Metro"},
+  {id:9, name:"Sirop Agave", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:10, name:"Sirop Artar", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:11, name:"Susan Negru", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:12, name:"Susan Alb", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:13, name:"Seminte Floarea Soarelui", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:14, name:"Seminte Dovleac", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:15, name:"Seminte In", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:16, name:"Seminte Chia", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:17, name:"Sumac", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:18, name:"Sare Kalanamak", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:19, name:"Cimbru Uscat", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:20, name:"Cacao", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:21, name:"Unt Cacao", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:22, name:"Fulgi Cocos", cat:"DF & Specialități", unit:"kg", store:"Metro"},
+  {id:23, name:"Scortisoara", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  {id:24, name:"Blue Spirulina", cat:"DF & Specialități", unit:"buc", store:"Metro"},
+  // Făinoase / Ulei / Zahăr
+  {id:25, name:"Faina Alba", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:26, name:"Faina Integrala", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:27, name:"Foi Lasagna", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:28, name:"Gran Cucinna Crema Gatit", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:29, name:"Meggle Crem de Cor", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:30, name:"Mustar Dijon", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:31, name:"Mustar Dulce", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:32, name:"Orez Arborio", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:33, name:"Otet", cat:"Făinoase / Ulei / Zahăr", unit:"L", store:"Metro"},
+  {id:34, name:"Otet Balsamic", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:35, name:"Paine Personal", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:36, name:"Panko", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:37, name:"Rigatoni Cecco/Barilla", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:38, name:"Tahini", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:39, name:"Texturat Soia", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:40, name:"Ulei de Masline", cat:"Făinoase / Ulei / Zahăr", unit:"L", store:"Metro"},
+  {id:41, name:"Ulei Floare MC", cat:"Făinoase / Ulei / Zahăr", unit:"L", store:"Metro"},
+  {id:42, name:"Ulei Palmier 18L", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:43, name:"Zahar Pudra", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:44, name:"Zahar Alb", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:45, name:"Zahar Brun", cat:"Făinoase / Ulei / Zahăr", unit:"kg", store:"Metro"},
+  {id:46, name:"Zahar Brun Cubic", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  {id:47, name:"Zahar Plic", cat:"Făinoase / Ulei / Zahăr", unit:"buc", store:"Metro"},
+  // Condimente
+  {id:48, name:"Bicarbonat", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:49, name:"Drojdie", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:50, name:"Praf de Copt", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:51, name:"Esenta Vanilie", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:52, name:"Boia Afumata", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:53, name:"Boia Dulce", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:54, name:"Chimion", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:55, name:"Usturoi Pudra", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:56, name:"Ceapa Pudra", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:57, name:"Ceapa Prajita", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:58, name:"Sare", cat:"Condimente", unit:"kg", store:"Metro"},
+  {id:59, name:"Scortisoara Bete", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:60, name:"Nucsoara", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:61, name:"Cardamon", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:62, name:"Turmeric", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:63, name:"Piper Negru", cat:"Condimente", unit:"buc", store:"Metro"},
+  {id:64, name:"Miez Nuca", cat:"Condimente", unit:"kg", store:"Metro"},
+  {id:65, name:"Dafin", cat:"Condimente", unit:"buc", store:"Metro"},
+  // Borcane / Conserve
+  {id:66, name:"Capere", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:67, name:"Castraveti Murati", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:68, name:"Dulceata", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:69, name:"Fasole Conserva", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:70, name:"Masline", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:71, name:"Naut Conserva", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:72, name:"Rosii Conserva Cuburi", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:73, name:"Rosii Pasta", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  {id:74, name:"Rosii Uscate", cat:"Borcane / Conserve", unit:"buc", store:"Metro"},
+  // Congelate
+  {id:75, name:"Afine Congelate", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:76, name:"Aluat Foietaj Bella", cat:"Congelate", unit:"buc", store:"Metro"},
+  {id:77, name:"Ananas Congelat", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:78, name:"Beyond Meat", cat:"Congelate", unit:"buc", store:"Metro"},
+  {id:79, name:"Capsune Congelate", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:80, name:"Cartofi Congelati", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:81, name:"Chifle Albe", cat:"Congelate", unit:"buc", store:"Metro"},
+  {id:82, name:"Chifle Negre", cat:"Congelate", unit:"buc", store:"Metro"},
+  {id:83, name:"Edamame", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:84, name:"Mango Congelat", cat:"Congelate", unit:"kg", store:"Metro"},
+  {id:85, name:"Margarina Unirea", cat:"Congelate", unit:"buc", store:"Metro"},
+  {id:86, name:"Spanac Congelat", cat:"Congelate", unit:"kg", store:"Metro"},
+  // Fructe / Legume / Verdeturi
+  {id:87, name:"Afine", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:88, name:"Avocado", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:89, name:"Banane", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:90, name:"Capsune", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:91, name:"Coacaze", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:92, name:"Fructul Pasiunii", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:93, name:"Ghimbir", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:94, name:"Grepfrut", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:95, name:"Gutui", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:96, name:"Lamai", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:97, name:"Lime", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:98, name:"Mere Rosii", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:99, name:"Mere Verzi", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:100, name:"Pere", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:101, name:"Portocale", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:102, name:"Zmeura", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:103, name:"Ardei Galben", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:104, name:"Ardei Iute", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:105, name:"Ardei Kapia", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:106, name:"Cartofi Albi", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:107, name:"Cartofi Dulci", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:108, name:"Castraveti Fabio", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:109, name:"Ceapa Challota", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:110, name:"Ceapa Galbena", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:111, name:"Ceapa Rosie", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:112, name:"Ciuperci Brune", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:113, name:"Ciuperci Pleurotus", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:114, name:"Ciuperci Shitake", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:115, name:"Conopida", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:116, name:"Dovleac", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:117, name:"Dovlecel", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:118, name:"Morcov", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:119, name:"Pastarnac", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:120, name:"Rosii", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:121, name:"Rosii Cherry", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:122, name:"Sfecla", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:123, name:"Telina", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:124, name:"Usturoi", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:125, name:"Varza Rosie", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:126, name:"Apio", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:127, name:"Busuioc", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:128, name:"Ceapa Verde", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:129, name:"Chives", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:130, name:"Cimbru Proaspat", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:131, name:"Iceberg", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:132, name:"Lolo Rosso", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:133, name:"Mange Toute", cat:"Fructe / Legume / Verdeturi", unit:"kg", store:"Metro"},
+  {id:134, name:"Marar", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:135, name:"Menta", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:136, name:"Microplante", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:137, name:"Patrunjel", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:138, name:"Praz", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:139, name:"Rozmarin", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:140, name:"Rucola", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:141, name:"Salvie", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  {id:142, name:"Spanac Proaspat", cat:"Fructe / Legume / Verdeturi", unit:"buc", store:"Metro"},
+  // Lactate & Altele (Kaufland)
+  {id:143, name:"Cheddar", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:144, name:"Cuburi Stock", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:145, name:"Ementaler", cat:"Lactate & Altele", unit:"kg", store:"Kaufland"},
+  {id:146, name:"Feta", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:147, name:"Iaurt Cocos", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:148, name:"Inghetata", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:149, name:"Lapte Cocos", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:150, name:"Lapte Soia", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:151, name:"Lipii VW", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:152, name:"Ovaz", cat:"Lactate & Altele", unit:"kg", store:"Kaufland"},
+  {id:153, name:"Tofu Afumat", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:154, name:"Tofu Natur", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:155, name:"Unt Arahide", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  {id:156, name:"Unt Naturli", cat:"Lactate & Altele", unit:"buc", store:"Kaufland"},
+  // Consumabile
+  {id:157, name:"Detergent Geamuri", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:158, name:"Detergent Pardoseli", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:159, name:"Detergent Vase", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:160, name:"Sano Forte", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:161, name:"Pronto", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:162, name:"Alcool Sanitar", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:163, name:"Manusi S", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:164, name:"Manusi M", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:165, name:"Manusi L", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:166, name:"Rezerva Sapun", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:167, name:"Rola Hartie", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:168, name:"Hartie Igienica", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:169, name:"Bureti Vase", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:170, name:"Lavete", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:171, name:"Rezerva Mop", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:172, name:"Hartie Copt", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:173, name:"Rola Staniol", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:174, name:"Rola Plastic", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:175, name:"Servetele Negre", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:176, name:"Servetele Galbene", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:177, name:"Paie", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:178, name:"Sac Menajer 120L", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:179, name:"Sac Menajer 30L", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:180, name:"Perie Gratar", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:181, name:"Rezerva Matura", cat:"Consumabile", unit:"buc", store:"Metro"},
+  {id:182, name:"Pietre Grill", cat:"Consumabile", unit:"buc", store:"Metro"},
+];
+
+const CAT_ICONS = {
+  "DF & Specialități": "🌰",
+  "Făinoase / Ulei / Zahăr": "🌾",
+  "Condimente": "🧂",
+  "Borcane / Conserve": "🫙",
+  "Congelate": "❄️",
+  "Fructe / Legume / Verdeturi": "🥦",
+  "Lactate & Altele": "🥛",
+  "Consumabile": "🧹"
+};
+
+const CATEGORIES = [...new Set(PRODUCTS.map(p => p.cat))];
+
+// ─────────────────────────────
+// STATE
+// ─────────────────────────────
+let supabase = null;
+let cart = {}; // {productId: qty}
+let currentCat = "Toate";
+let searchTerm = "";
+let orders = [];
+let orderFilter = "pending";
+let currentStore = "Metro";
+let shopChecked = {}; // {orderId_productId: bool}
+let demoMode = false;
+
+// ─────────────────────────────
+// INIT
+// ─────────────────────────────
+window.onload = () => {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  const demo = localStorage.getItem('demo_mode');
+  if (demo === '1') { demoMode = true; initApp(); return; }
+  if (url && key) { initSupabase(url, key); return; }
+  goTo('setup');
+};
+
+function saveConfig() {
+  const url = document.getElementById('sb-url').value.trim();
+  const key = document.getElementById('sb-key').value.trim();
+  if (!url || !key) { alert('Completează ambele câmpuri!'); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  initSupabase(url, key);
+}
+
+function useDemoMode() {
+  demoMode = true;
+  localStorage.setItem('demo_mode', '1');
+  initApp();
+}
+
+async function initSupabase(url, key) {
+  try {
+    supabase = window.supabase.createClient(url, key);
+    await ensureTables();
+    initApp();
+  } catch(e) {
+    alert('Eroare la conectare: ' + e.message + '\nVerifică cheile Supabase.');
+    goTo('setup');
+  }
+}
+
+async function ensureTables() {
+  // Try to select from orders table
+  const { error } = await supabase.from('marfa_orders').select('id').limit(1);
+  if (error && error.code === '42P01') {
+    // Table doesn't exist - show SQL instructions
+    alert(`Creează tabelele în Supabase:\n\nMerge la SQL Editor și rulează:\n\nCREATE TABLE marfa_orders (\n  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,\n  name text,\n  note text,\n  items jsonb,\n  status text DEFAULT 'pending',\n  created_at timestamptz DEFAULT now()\n);\n\nCREATE TABLE marfa_checked (\n  id text PRIMARY KEY,\n  checked boolean DEFAULT false\n);\n\nApoi reîncarcă aplicația.`);
+  }
+}
+
+function initApp() {
+  renderCategoryPills();
+  renderProducts();
+  goTo('home');
+  if (!demoMode && supabase) {
+    document.getElementById('conn-status').textContent = '🟢 Sincronizare activă';
+    document.getElementById('conn-status').className = 'home-status ok';
+    subscribeOrders();
+  } else {
+    document.getElementById('conn-status').textContent = '⚠️ Mod demo — doar pe acest telefon';
+  }
+}
+
+// ─────────────────────────────
+// NAVIGATION
+// ─────────────────────────────
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  if (screenId === 'admin-orders') loadOrders();
+  if (screenId === 'admin-list') { loadChecked(); renderShopList(); }
+}
+
+// ─────────────────────────────
+// CATALOG
+// ─────────────────────────────
+function renderCategoryPills() {
+  const el = document.getElementById('cat-pills');
+  const cats = ["Toate", ...CATEGORIES];
+  el.innerHTML = cats.map(c => `<div class="pill ${c===currentCat?'active':''}" onclick="selectCat('${c}')">${CAT_ICONS[c]||''} ${c}</div>`).join('');
+}
+
+function selectCat(cat) {
+  currentCat = cat;
+  renderCategoryPills();
+  renderProducts();
+}
+
+function renderProducts() {
+  const el = document.getElementById('prod-list');
+  let filtered = PRODUCTS;
+  if (searchTerm) {
+    filtered = filtered.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  } else if (currentCat !== "Toate") {
+    filtered = filtered.filter(p => p.cat === currentCat);
+  }
+  if (!filtered.length) {
+    el.innerHTML = `<div class="empty-msg">😕 Niciun produs găsit</div>`; return;
+  }
+  el.innerHTML = filtered.map(p => {
+    const qty = cart[p.id] || 0;
+    return `<div class="prod-item">
+      <div class="prod-info">
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-meta">${p.unit} · ${p.store} · <span style="font-size:11px">${CAT_ICONS[p.cat]||''} ${p.cat}</span></div>
+      </div>
+      <div class="prod-qty">
+        <button class="qbtn" onclick="changeQty(${p.id}, -1)" ${qty===0?'style="opacity:0.3"':''}>−</button>
+        <span class="qnum" style="${qty>0?'color:var(--green);font-weight:800':''}">${qty}</span>
+        <button class="qbtn plus" onclick="changeQty(${p.id}, 1)">+</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function changeQty(id, delta) {
+  const cur = cart[id] || 0;
+  const next = Math.max(0, cur + delta);
+  if (next === 0) delete cart[id]; else cart[id] = next;
+  renderProducts();
+  updateCartBar();
+}
+
+function updateCartBar() {
+  const keys = Object.keys(cart);
+  const total = keys.reduce((s,k) => s + cart[k], 0);
+  const bar = document.getElementById('cart-bar');
+  const badge = document.getElementById('cart-badge');
+  if (keys.length > 0) {
+    bar.classList.add('show');
+    badge.style.display = 'block';
+    document.getElementById('cart-total-items').textContent = keys.length;
+    document.getElementById('cart-count-label').textContent = `${keys.length} produse selectate`;
+    document.getElementById('cart-qty-label').textContent = `${total} unități totale`;
+  } else {
+    bar.classList.remove('show');
+    badge.style.display = 'none';
+  }
+}
+
+function onSearch(val) {
+  searchTerm = val;
+  document.getElementById('search-clear').style.display = val ? 'block' : 'none';
+  document.getElementById('cat-pills').style.display = val ? 'none' : 'flex';
+  renderProducts();
+}
+
+function clearSearch() {
+  searchTerm = '';
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').style.display = 'none';
+  document.getElementById('cat-pills').style.display = 'flex';
+  renderProducts();
+}
+
+// ─────────────────────────────
+// CART REVIEW
+// ─────────────────────────────
+function openCart() {
+  const el = document.getElementById('cart-items-list');
+  const items = Object.keys(cart).map(id => {
+    const p = PRODUCTS.find(x => x.id == id);
+    return p ? {...p, qty: cart[id]} : null;
+  }).filter(Boolean);
+  document.getElementById('review-count').textContent = `${items.length} produse · ${items.reduce((s,i)=>s+i.qty,0)} unități`;
+  el.innerHTML = items.map(p => `
+    <div class="prod-item">
+      <div class="prod-info">
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-meta">${p.store} · ${CAT_ICONS[p.cat]||''} ${p.cat}</div>
+      </div>
+      <div class="prod-qty">
+        <button class="qbtn" onclick="changeQty(${p.id}, -1); openCart()">−</button>
+        <span class="qnum" style="color:var(--green);font-weight:800">${p.qty} ${p.unit}</span>
+        <button class="qbtn plus" onclick="changeQty(${p.id}, 1); openCart()">+</button>
+      </div>
+    </div>`).join('');
+  goTo('cart-review');
+}
+
+async function submitOrder() {
+  const items = Object.keys(cart).map(id => {
+    const p = PRODUCTS.find(x => x.id == id);
+    return p ? {...p, qty: cart[id], approved: null} : null;
+  }).filter(Boolean);
+  if (!items.length) { alert('Coșul e gol!'); return; }
+  const note = document.getElementById('general-note').value;
+  const order = { name: `Comandă ${new Date().toLocaleDateString('ro')}`, note, items, status: 'pending', created_at: new Date().toISOString() };
+
+  if (demoMode || !supabase) {
+    const stored = JSON.parse(localStorage.getItem('demo_orders')||'[]');
+    order.id = Date.now().toString();
+    stored.unshift(order);
+    localStorage.setItem('demo_orders', JSON.stringify(stored));
+  } else {
+    const { error } = await supabase.from('marfa_orders').insert(order);
+    if (error) { alert('Eroare: ' + error.message); return; }
+  }
+  goTo('success');
+}
+
+function resetCart() {
+  cart = {};
+  updateCartBar();
+  renderProducts();
+  document.getElementById('general-note').value = '';
+}
+
+// ─────────────────────────────
+// ORDERS (ADMIN)
+// ─────────────────────────────
+async function loadOrders() {
+  if (demoMode || !supabase) {
+    orders = JSON.parse(localStorage.getItem('demo_orders')||'[]');
+  } else {
+    const { data, error } = await supabase.from('marfa_orders').select('*').order('created_at', {ascending: false});
+    if (error) { console.error(error); return; }
+    orders = data || [];
+  }
+  renderOrders();
+}
+
+function subscribeOrders() {
+  if (!supabase) return;
+  supabase.channel('orders').on('postgres_changes', {event:'*', schema:'public', table:'marfa_orders'}, () => {
+    if (document.getElementById('admin-orders').classList.contains('active')) loadOrders();
+  }).subscribe();
+}
+
+function filterOrders(f, el) {
+  orderFilter = f;
+  document.querySelectorAll('.atab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderOrders();
+}
+
+function renderOrders() {
+  const container = document.getElementById('orders-container');
+  const filtered = orderFilter === 'pending' ? orders.filter(o => o.status === 'pending') : orders;
+  if (!filtered.length) {
+    container.innerHTML = `<div class="no-orders">${orderFilter==='pending'?'✅ Nicio comandă în așteptare':'📭 Nicio comandă încă'}</div>`;
+    return;
+  }
+  container.innerHTML = filtered.map(o => {
+    const allApproved = o.items.every(i => i.approved === true || i.approved === false);
+    return `<div class="order-card">
+      <div class="order-hdr">
+        <div style="flex:1">
+          <div class="order-name">${o.name}</div>
+          <div class="order-time">📅 ${new Date(o.created_at).toLocaleString('ro')}</div>
+          ${o.note ? `<div style="font-size:12px;color:var(--g600);margin-top:4px">📝 ${o.note}</div>` : ''}
+        </div>
+        <span class="order-badge ${allApproved?'done':''}">${allApproved?'Aprobat':'În așteptare'}</span>
+        ${!allApproved ? `<button class="approve-all" onclick="approveAll('${o.id}')">✅ Aprobă tot</button>` : ''}
+      </div>
+      ${o.items.map(item => `
+        <div class="order-row ${item.approved===false?'rejected':''}">
+          <div class="ord-info">
+            <div class="ord-name">${item.name}</div>
+            <div class="ord-sub">${item.qty} ${item.unit} · ${item.store} · ${CAT_ICONS[item.cat]||''} ${item.cat}</div>
+          </div>
+          <button class="abtn ${item.approved===true?'yes-on':''}" onclick="setApproval('${o.id}', ${item.id}, true)">✓</button>
+          <button class="abtn ${item.approved===false?'no-on':''}" onclick="setApproval('${o.id}', ${item.id}, false)">✕</button>
+        </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+async function setApproval(orderId, itemId, val) {
+  const order = orders.find(o => o.id == orderId);
+  if (!order) return;
+  const item = order.items.find(i => i.id == itemId);
+  if (!item) return;
+  item.approved = val;
+  const allDone = order.items.every(i => i.approved !== null);
+  if (allDone) order.status = 'approved';
+  await saveOrder(order);
+  renderOrders();
+}
+
+async function approveAll(orderId) {
+  const order = orders.find(o => o.id == orderId);
+  if (!order) return;
+  order.items.forEach(i => { if (i.approved === null || i.approved === undefined) i.approved = true; });
+  order.status = 'approved';
+  await saveOrder(order);
+  renderOrders();
+}
+
+async function saveOrder(order) {
+  if (demoMode || !supabase) {
+    const stored = JSON.parse(localStorage.getItem('demo_orders')||'[]');
+    const idx = stored.findIndex(o => o.id == order.id);
+    if (idx >= 0) stored[idx] = order;
+    localStorage.setItem('demo_orders', JSON.stringify(stored));
+  } else {
+    await supabase.from('marfa_orders').update({ items: order.items, status: order.status }).eq('id', order.id);
+  }
+}
+
+// ─────────────────────────────
+// SHOPPING LIST
+// ─────────────────────────────
+async function loadChecked() {
+  if (demoMode || !supabase) {
+    shopChecked = JSON.parse(localStorage.getItem('shop_checked')||'{}');
+  } else {
+    const { data } = await supabase.from('marfa_checked').select('*');
+    shopChecked = {};
+    (data||[]).forEach(r => shopChecked[r.id] = r.checked);
+  }
+}
+
+function switchStore(store, el) {
+  currentStore = store;
+  document.querySelectorAll('.stab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderShopList();
+}
+
+function getApprovedItems(store) {
+  const result = [];
+  orders.forEach(o => {
+    o.items.forEach(item => {
+      if (item.approved === true && item.store === store) {
+        result.push({ ...item, orderId: o.id, checkKey: `${o.id}_${item.id}` });
+      }
+    });
+  });
+  return result;
+}
+
+function renderShopList() {
+  const items = getApprovedItems(currentStore);
+  const el = document.getElementById('shop-list-content');
+  const total = items.length;
+  const bought = items.filter(i => shopChecked[i.checkKey]).length;
+  const pct = total ? Math.round(bought/total*100) : 0;
+
+  document.getElementById('prog-label').textContent = `${bought} din ${total} cumpărate`;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-done').style.display = pct===100&&total>0 ? 'inline' : 'none';
+
+  const clearBtn = document.getElementById('clear-btn');
+  clearBtn.disabled = !(pct === 100 && total > 0);
+
+  if (!total) {
+    el.innerHTML = `<div class="empty-store">📭 Niciun produs aprobat pentru ${currentStore}</div>`;
+    return;
+  }
+
+  // Group by category
+  const byCat = {};
+  items.forEach(item => {
+    if (!byCat[item.cat]) byCat[item.cat] = [];
+    byCat[item.cat].push(item);
+  });
+
+  el.innerHTML = Object.entries(byCat).map(([cat, catItems]) => {
+    const catBought = catItems.filter(i => shopChecked[i.checkKey]).length;
+    const allCatDone = catBought === catItems.length;
+    return `<div class="shop-cat-section">
+      <div class="shop-cat-hdr" onclick="toggleCatSection(this)">
+        <div class="shop-cat-name">
+          ${CAT_ICONS[cat]||'📦'} ${cat}
+          ${allCatDone ? ' ✅' : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="shop-cat-count">${catBought}/${catItems.length}</span>
+          <span class="shop-cat-arrow open">▼</span>
+        </div>
+      </div>
+      <div class="shop-items">
+        ${catItems.map(item => {
+          const checked = shopChecked[item.checkKey];
+          return `<div class="shop-row ${checked?'bought':''}" onclick="toggleCheck('${item.checkKey}')">
+            <div class="shop-check ${checked?'checked'}">${checked?'<span style="color:#fff;font-size:16px">✓</span>':''}</div>
+            <div class="shop-row-info">
+              <div class="shop-row-name">${item.name}</div>
+              <div class="shop-row-qty">${item.qty} ${item.unit}</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCatSection(hdr) {
+  const items = hdr.nextElementSibling;
+  const arrow = hdr.querySelector('.shop-cat-arrow');
+  if (items.style.display === 'none') {
+    items.style.display = 'block';
+    arrow.classList.add('open');
+  } else {
+    items.style.display = 'none';
+    arrow.classList.remove('open');
+  }
+}
+
+async function toggleCheck(key) {
+  shopChecked[key] = !shopChecked[key];
+  if (demoMode || !supabase) {
+    localStorage.setItem('shop_checked', JSON.stringify(shopChecked));
+  } else {
+    await supabase.from('marfa_checked').upsert({ id: key, checked: shopChecked[key] });
+  }
+  renderShopList();
+}
+
+function showClearModal() { document.getElementById('modal').classList.add('show'); }
+function hideModal() { document.getElementById('modal').classList.remove('show'); }
+
+async function clearList() {
+  hideModal();
+  shopChecked = {};
+  if (demoMode || !supabase) {
+    localStorage.setItem('shop_checked', '{}');
+    // Clear approved orders
+    let stored = JSON.parse(localStorage.getItem('demo_orders')||'[]');
+    stored = stored.filter(o => o.status !== 'approved');
+    localStorage.setItem('demo_orders', JSON.stringify(stored));
+    orders = stored;
+  } else {
+    await supabase.from('marfa_checked').delete().neq('id', 'x');
+    await supabase.from('marfa_orders').delete().eq('status', 'approved');
+    orders = orders.filter(o => o.status !== 'approved');
+  }
+  renderShopList();
+  alert('✅ Lista a fost eliberată! Gata pentru comenzi noi.');
+}
+</script>
+</body>
+</html>
